@@ -52,7 +52,7 @@ function createVoiceServer() {
     version: "1.0.0",
   });
 
-  // Register the voice widget UI resource
+  // Register the voice widget UI resource — with CSP and domain
   registerAppResource(
     server,
     "voice-widget",
@@ -64,6 +64,16 @@ function createVoiceServer() {
           uri: "ui://widget/voice.html",
           mimeType: RESOURCE_MIME_TYPE,
           text: voiceHtml,
+          _meta: {
+            ui: {
+              domain: "https://fraim-voice-chatgpt-production.up.railway.app",
+              csp: {
+                connectDomains: [
+                  "https://fraim-voice-chatgpt-production.up.railway.app",
+                ],
+              },
+            },
+          },
         },
       ],
     })
@@ -78,16 +88,13 @@ function createVoiceServer() {
       description:
         "Open an interactive voice chat widget. Users can tap the microphone to speak and hear AI responses read aloud.",
       inputSchema: {},
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+        destructiveHint: false,
+      },
       _meta: {
-        ui: {
-          resourceUri: "ui://widget/voice.html",
-          csp: {
-            connectDomains: [
-              "fraim-voice-chatgpt-production.up.railway.app",
-              "api.anthropic.com",
-            ],
-          },
-        },
+        ui: { resourceUri: "ui://widget/voice.html" },
       },
     },
     async () => ({
@@ -119,6 +126,11 @@ function createVoiceServer() {
           )
           .optional()
           .describe("Conversation history"),
+      },
+      annotations: {
+        readOnlyHint: false,
+        openWorldHint: true,
+        destructiveHint: false,
       },
       _meta: {
         ui: { resourceUri: "ui://widget/voice.html" },
