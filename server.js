@@ -233,7 +233,6 @@ const httpServer = createServer(async (req, res) => {
     const server = createVoiceServer();
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined, // stateless
-      enableJsonResponse: true,
     });
 
     res.on("close", () => {
