@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fraim Voice</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#ffffff;--surface:#f7f7f8;--text:#1a1a1a;--text2:#6b6b6b;--accent:#10a37f;--accent2:#1a7f64;--warning:#d97706;--error:#dc2626;--radius:12px;--shadow:0 1px 6px rgba(0,0,0,0.08)}
+@media(prefers-color-scheme:dark){:root{--bg:#212121;--surface:#2f2f2f;--text:#ececec;--text2:#9b9b9b;--shadow:0 1px 6px rgba(0,0,0,0.3)}}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;padding:16px;min-height:300px}
+.header{width:100%;max-width:400px;display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.logo{font-size:18px;font-weight:700;letter-spacing:-0.3px}
+.badge{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--text2)}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+
+.main{display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;max-width:400px}
+
+/* Button */
+.btn-wrap{position:relative;width:72px;height:72px}
+.btn-ring{position:absolute;inset:-6px;border-radius:50%;border:2px solid transparent;transition:border-color 0.3s}
+.btn-voice{width:72px;height:72px;border-radius:50%;border:none;cursor:pointer;background:var(--text2);color:#fff;display:flex;align-items:center;justify-content:center;transition:background 0.3s,transform 0.15s;position:relative;z-index:1}
+.btn-voice:active{transform:scale(0.93)}
+.btn-voice svg{width:28px;height:28px;fill:currentColor}
+
+.state-listening .btn-voice{background:var(--accent)}
+.state-listening .btn-ring{border-color:var(--accent);animation:ring-pulse 1.5s ease-in-out infinite}
+@keyframes ring-pulse{0%,100%{transform:scale(1);opacity:0.5}50%{transform:scale(1.12);opacity:0}}
+
+.state-thinking .btn-voice{background:var(--warning)}
+.state-thinking .btn-ring{border-color:var(--warning);animation:ring-spin 1s linear infinite;border-top-color:transparent;border-right-color:transparent}
+@keyframes ring-spin{to{transform:rotate(360deg)}}
+
+.state-speaking .btn-voice{background:var(--accent)}
+.state-error .btn-voice{background:var(--error);animation:shake 0.4s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+
+.sound-bars{display:none;gap:3px;align-items:center;height:20px}
+.state-speaking .sound-bars{display:flex}
+.state-speaking .mic-icon{display:none}
+.sound-bars span{display:block;width:3px;background:#fff;border-radius:2px;animation:bar 0.6s ease-in-out infinite alternate}
+.sound-bars span:nth-child(1){height:6px;animation-delay:0s}
+.sound-bars span:nth-child(2){height:14px;animation-delay:0.15s}
+.sound-bars span:nth-child(3){height:8px;animation-delay:0.3s}
+@keyframes bar{from{transform:scaleY(0.4)}to{transform:scaleY(1)}}
+
+.status{font-size:14px;color:var(--text2);min-height:20px}
+
+/* Text input */
+.input-row{display:none;width:100%;gap:6px}
+.input-row.active{display:flex}
+.input-field{flex:1;padding:10px 14px;border-radius:10px;border:1px solid var(--text2);background:var(--surface);color:var(--text);font-size:14px;outline:none}
+.input-field:focus{border-color:var(--accent)}
+.send-btn{padding:10px 16px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:600;cursor:pointer}
+.send-btn:disabled{opacity:0.4;cursor:default}
+
+.fallback{display:none;font-size:12px;color:var(--warning);text-align:center}
+.fallback.active{display:block}
+
+/* Transcript */
+.transcript{width:100%;background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;opacity:0;transform:translateY(8px);transition:opacity 0.3s,transform 0.3s}
+.transcript.visible{opacity:1;transform:translateY(0)}
+.t-line{margin-bottom:10px}
+.t-line:last-child{margin-bottom:0}
+.t-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.4px;color:var(--text2);margin-bottom:3px}
+.t-text{font-size:14px;line-height:1.45;color:var(--text)}
+
+.footer{margin-top:12px;font-size:11px;color:var(--text2)}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="logo">Fraim</div>
+  <div class="badge">Voice<span class="live-dot"></span></div>
+</div>
+
+<div class="main">
+  <div class="btn-wrap" id="btnWrap">
+    <div class="btn-ring"></div>
+    <button class="btn-voice" id="btnVoice">
+      <svg class="mic-icon" viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1V5zm6 6c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/></svg>
+      <div class="sound-bars"><span></span><span></span><span></span></div>
+    </button>
+  </div>
+  <div class="status" id="statusLabel">Tap to speak</div>
+
+  <div class="input-row" id="inputRow">
+    <input type="text" class="input-field" id="inputField" placeholder="Type a message..." />
+    <button class="send-btn" id="sendBtn">Send</button>
+  </div>
+  <div class="fallback" id="fallback">Microphone not available. Using text input.</div>
+
+  <div class="transcript" id="transcript">
+    <div class="t-line"><div class="t-label">You</div><div class="t-text" id="tUser"></div></div>
+    <div class="t-line"><div class="t-label">AI</div><div class="t-text" id="tAI"></div></div>
+  </div>
+</div>
+
+<div class="footer">Powered by Claude</div>
+
+<script type="module">
+  // --- OpenAI Apps SDK Bridge ---
+  let rpcId = 0;
+  const pending = new Map();
+
+  const rpcNotify = (method, params) => {
+    window.parent.postMessage({ jsonrpc: "2.0", method, params }, "*");
+  };
+
+  const rpcRequest = (method, params) =>
+    new Promise((resolve, reject) => {
+      const id = ++rpcId;
+      pending.set(id, { resolve, reject });
+      window.parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+    });
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent) return;
+    const msg = event.data;
+    if (!msg || msg.jsonrpc !== "2.0") return;
+
+    if (typeof msg.id === "number") {
+      const p = pending.get(msg.id);
+      if (!p) return;
+      pending.delete(msg.id);
+      if (msg.error) p.reject(msg.error);
+      else p.resolve(msg.result);
+      return;
+    }
+
+    if (msg.method === "ui/notifications/tool-result") {
+      handleToolResult(msg.params);
+    }
+  });
+
+  // Initialize bridge
+  const bridgeReady = (async () => {
+    try {
+      await rpcRequest("ui/initialize", {
+        appInfo: { name: "fraim-voice", version: "1.0.0" },
+        appCapabilities: {},
+        protocolVersion: "2026-01-26",
+      });
+      rpcNotify("ui/notifications/initialized", {});
+    } catch (e) {
+      console.log("Bridge init failed (standalone mode):", e);
+    }
+  })();
+
+  // --- API URL (fallback for standalone mode) ---
+  const API_URL = "https://fraim-voice-chatgpt-production.up.railway.app/api/chat";
+  let useBridge = false; // will be set if bridge init succeeds
+
+  // Detect if we're in ChatGPT
+  try {
+    await bridgeReady;
+    if (window.openai) useBridge = true;
+  } catch (e) {}
+
+  // --- DOM ---
+  const btnWrap = document.getElementById("btnWrap");
+  const btnVoice = document.getElementById("btnVoice");
+  const statusLabel = document.getElementById("statusLabel");
+  const transcript = document.getElementById("transcript");
+  const tUser = document.getElementById("tUser");
+  const tAI = document.getElementById("tAI");
+  const inputRow = document.getElementById("inputRow");
+  const inputField = document.getElementById("inputField");
+  const sendBtn = document.getElementById("sendBtn");
+  const fallback = document.getElementById("fallback");
+
+  let state = "idle";
+  let messageHistory = [];
+  let recognition = null;
+  let synth = window.speechSynthesis;
+  let hasVoice = true;
+
+  // --- Speech Recognition ---
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    hasVoice = false;
+    btnWrap.style.display = "none";
+    inputRow.classList.add("active");
+    fallback.classList.add("active");
+    statusLabel.textContent = "";
+  } else {
+    recognition = new SR();
+    recognition.lang = "en-AU";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    recognition.onresult = (e) => handleUserInput(e.results[0][0].transcript);
+    recognition.onerror = (e) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        // Mic blocked — switch to text mode
+        hasVoice = false;
+        btnWrap.style.display = "none";
+        inputRow.classList.add("active");
+        fallback.classList.add("active");
+        fallback.textContent = "Microphone blocked. Using text input.";
+        statusLabel.textContent = "";
+      } else if (e.error === "no-speech" || e.error === "aborted") {
+        setState("idle");
+      } else {
+        setState("error");
+        setTimeout(() => setState("idle"), 1500);
+      }
+    };
+    recognition.onend = () => { if (state === "listening") setState("idle"); };
+  }
+
+  // --- State ---
+  function setState(s) {
+    state = s;
+    btnWrap.className = "btn-wrap";
+    switch (s) {
+      case "idle": statusLabel.textContent = "Tap to speak"; break;
+      case "listening": btnWrap.classList.add("state-listening"); statusLabel.textContent = "Listening\u2026"; break;
+      case "thinking": btnWrap.classList.add("state-thinking"); statusLabel.textContent = "Thinking\u2026"; break;
+      case "speaking": btnWrap.classList.add("state-speaking"); statusLabel.textContent = "Speaking\u2026"; break;
+      case "error": btnWrap.classList.add("state-error"); statusLabel.textContent = "Try again"; break;
+    }
+  }
+
+  // --- Button ---
+  btnVoice.addEventListener("click", () => {
+    if (state === "speaking") { synth.cancel(); setState("idle"); return; }
+    if (state === "idle") {
+      setState("listening");
+      try { recognition.start(); } catch (e) { setState("idle"); }
+      return;
+    }
+    if (state === "listening") { recognition.stop(); setState("idle"); }
+  });
+
+  // --- Text input ---
+  sendBtn.addEventListener("click", () => {
+    const t = inputField.value.trim();
+    if (t) { inputField.value = ""; handleUserInput(t); }
+  });
+  inputField.addEventListener("keydown", (e) => { if (e.key === "Enter") sendBtn.click(); });
+
+  // --- Handle input ---
+  async function handleUserInput(text) {
+    setState("thinking");
+    sendBtn.disabled = true;
+    tUser.textContent = text;
+    tAI.textContent = "\u2026";
+    transcript.classList.add("visible");
+
+    messageHistory.push({ role: "user", content: text });
+    if (messageHistory.length > 10) messageHistory = messageHistory.slice(-10);
+
+    try {
+      let reply;
+
+      if (useBridge) {
+        // Call via ChatGPT bridge → MCP tool
+        const result = await rpcRequest("tools/call", {
+          name: "voice_chat_message",
+          arguments: { message: text, history: messageHistory.slice(0, -1) },
+        });
+        reply = result?.structuredContent?.reply || result?.content?.[0]?.text || "No response.";
+      } else {
+        // Call API directly
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: messageHistory, shortAnswer: true }),
+        });
+        const data = await res.json();
+        reply = data.text || "No response.";
+      }
+
+      messageHistory.push({ role: "assistant", content: reply });
+      if (messageHistory.length > 10) messageHistory = messageHistory.slice(-10);
+      tAI.textContent = reply;
+
+      if (hasVoice && synth) {
+        setState("speaking");
+        speak(reply);
+      } else {
+        setState("idle");
+      }
+    } catch (err) {
+      tAI.textContent = "Something went wrong. Try again.";
+      setState("error");
+      setTimeout(() => setState("idle"), 1500);
+    } finally {
+      sendBtn.disabled = false;
+    }
+  }
+
+  // --- Tool result handler (from ChatGPT bridge) ---
+  function handleToolResult(params) {
+    const sc = params?.structuredContent;
+    if (sc?.reply) {
+      tAI.textContent = sc.reply;
+      if (hasVoice && synth) { setState("speaking"); speak(sc.reply); }
+    }
+  }
+
+  // --- TTS ---
+  function speak(text) {
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.0;
+    u.pitch = 1.0;
+    const voices = synth.getVoices();
+    let v = null;
+    for (const l of ["en-AU", "en-GB", "en-US"]) {
+      v = voices.find(x => x.lang.startsWith(l));
+      if (v) break;
+    }
+    if (!v) v = voices.find(x => x.lang.startsWith("en"));
+    if (v) u.voice = v;
+    u.onend = () => setState("idle");
+    u.onerror = () => setState("idle");
+    synth.speak(u);
+  }
+  if (synth) { synth.getVoices(); synth.onvoiceschanged = () => synth.getVoices(); }
+
+  // Report height to ChatGPT
+  if (window.openai?.notifyIntrinsicHeight) {
+    const ro = new ResizeObserver(() => {
+      window.openai.notifyIntrinsicHeight(document.body.scrollHeight);
+    });
+    ro.observe(document.body);
+  }
+</script>
+</body>
+</html>
